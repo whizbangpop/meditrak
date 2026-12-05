@@ -414,3 +414,12 @@ form { margin: 0; }
   body { padding: 0; background: #fff; }
   .band { background: #fff; color: #000; border-bottom: 2px solid #000; }
 }
+
+/* Linked apps and label dispensing */
+.scope-list { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.migrate-banner { display: block; text-decoration: none; }
+.dispense-table td:first-child { width: 2em; }
+.dispense-table tr.muted td { color: var(--muted); }
+.label-preview { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px; text-align: center; }
+.label-preview img { max-width: 100%; max-height: 520px; image-rendering: pixelated; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.migrate-box { margin-bottom: 14px; }

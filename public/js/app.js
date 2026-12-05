@@ -320,4 +320,48 @@
       status.textContent = r.ok ? 'Test sent — it should arrive in a few seconds.' : 'Test failed — try turning reminders off and on again.';
     });
   }
+
+  // ---- Dispense label: live count and preview --------------------------------
+  const dispense = $('#dispense-form');
+  if (dispense) {
+    const max = Number(dispense.dataset.rows) || 0;
+    const boxes = $$('input[name=keys]', dispense);
+    const count = $('[data-dispense-count]', dispense);
+    const printBtn = $('button:not([type=button])', dispense);
+    const canPrint = printBtn && !printBtn.disabled;
+    const updateCount = () => {
+      const n = boxes.filter((b) => b.checked).length;
+      if (count && max) {
+        count.textContent = n > max ? `${n} ticked. The label holds ${max}; untick ${n - max}.` : `${n} of ${max} rows ticked.`;
+        count.classList.toggle('danger-text', n > max);
+      }
+      if (printBtn && canPrint) printBtn.disabled = n === 0 || (max && n > max);
+    };
+    boxes.forEach((b) => b.addEventListener('change', updateCount));
+    updateCount();
+
+    const box = $('[data-preview]', dispense);
+    const msg = $('[data-preview-msg]', dispense);
+    $('[data-preview-btn]', dispense)?.addEventListener('click', async (e) => {
+      const keys = boxes.filter((b) => b.checked).map((b) => b.value);
+      e.target.disabled = true;
+      msg.textContent = 'Rendering preview…';
+      try {
+        const r = await fetch('/labels/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          body: JSON.stringify({ keys }),
+        });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || r.statusText);
+        $('img', box).src = j.image;
+        box.hidden = false;
+        msg.textContent = '';
+      } catch (err) {
+        msg.textContent = 'No preview: ' + err.message;
+      } finally {
+        e.target.disabled = false;
+      }
+    });
+  }
 })();

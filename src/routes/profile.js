@@ -2,7 +2,10 @@ const router = require('express').Router();
 const { DateTime } = require('luxon');
 const db = require('../db');
 const { str, num, isDate } = require('../util');
-const { createToken, listTokens, revokeToken } = require('../apitokens');
+const { createToken, listTokens, listLinks, revokeToken } = require('../apitokens');
+const config = require('../config');
+const accounts = require('../accounts');
+const links = require('../links');
 
 const TIMEZONES = (() => {
   try {
@@ -16,8 +19,19 @@ function render(res, { isSetup, values, error, newToken = null }) {
   const subs = res.locals.user
     ? db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').get(res.locals.user.id).n
     : 0;
-  const tokens = res.locals.user ? listTokens(res.locals.user.id) : [];
-  res.render('profile', { title: isSetup ? 'Create your profile' : 'Profile', isSetup, values, error, timezones: TIMEZONES, subs, tokens, newToken });
+  const user = res.locals.user;
+  const tokens = user ? listTokens(user.id) : [];
+  const linkedApps = user
+    ? listLinks(user.id).map((l) => ({ ...l, appName: links.getClient(l.client)?.name || l.name, scopeText: (l.scopes || '').split(' ').map((s) => links.SCOPES[s]).filter(Boolean) }))
+    : [];
+  const sso = {
+    name: config.oidc.providerName,
+    legacyName: config.legacyOidc.providerName,
+    // Offer "bring my old account over" on a new, empty myHearth account
+    canMigrate: !!(config.legacyOidc.issuer && config.legacyOidc.clientId) && user && !accounts.isLegacy(user) && accounts.isEmptyAccount(user.id),
+    labelsUrl: links.CLIENTS.labels ? `${links.CLIENTS.labels.url}/link/meditrak?return=meditrak` : null,
+  };
+  res.render('profile', { title: isSetup ? 'Create your profile' : 'Profile', isSetup, values, error, timezones: TIMEZONES, subs, tokens, newToken, linkedApps, sso });
 }
 
 router.get('/profile/setup', (req, res) => {

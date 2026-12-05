@@ -1,7 +1,10 @@
 <%- include('../partials/header') %>
 <div class="page-head">
   <h1><%= showArchived ? 'Stopped medicines' : 'Medicines' %></h1>
-  <a class="btn btn-primary" href="/medications/new">+ Add</a>
+  <div class="row-actions">
+    <a class="btn" href="/labels">Print label</a>
+    <a class="btn btn-primary" href="/medications/new">+ Add</a>
+  </div>
 </div>
 
 <% if (!meds.length) { %>

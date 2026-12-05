@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const cookieSession = require('cookie-session');
 const db = require('./db');
 const util = require('./util');
+const accounts = require('./accounts');
 
 // Content hash of the stylesheet + script, appended as ?v= so browsers and the
 // service worker always fetch the new files after an update
@@ -71,7 +72,7 @@ app.use((req, res, next) => {
   req.flash = (type, message) => {
     req.session.flash = { type, message };
   };
-  Object.assign(res.locals, { user: null, profile: null, title: null, currentPath: req.path, u: util, tz: 'UTC', assetV: assetVersion });
+  Object.assign(res.locals, { ssoName: config.oidc.providerName, legacyAccount: false, user: null, profile: null, title: null, currentPath: req.path, u: util, tz: 'UTC', assetV: assetVersion });
   req.tz = 'UTC';
 
   if (req.session.userId) {
@@ -81,6 +82,7 @@ app.use((req, res, next) => {
       const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(user.id);
       req.profile = res.locals.profile = profile || null;
       if (profile) req.tz = res.locals.tz = profile.timezone || 'UTC';
+      res.locals.legacyAccount = accounts.isLegacy(user) && !!(config.oidc.issuer && config.oidc.clientId);
     } else {
       req.session.userId = null;
     }
@@ -88,9 +90,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// CSRF protection for all form/API posts (notification actions use a signed token instead)
+// CSRF protection for all form/API posts (notification actions use a signed token
+// instead, and /api/v1 is for other apps, which authenticate with keys or secrets)
 app.use((req, res, next) => {
-  if (req.method !== 'POST' || req.path === '/api/push-action') return next();
+  if (req.method !== 'POST' || req.path === '/api/push-action' || req.path.startsWith('/api/v1/')) return next();
   const token = (req.body && req.body._csrf) || req.get('x-csrf-token');
   if (!util.safeEqual(token, req.session.csrf)) {
     return res.status(403).render('error', {
@@ -123,6 +126,7 @@ app.use(require('./routes/doses'));
 app.use(require('./routes/medications'));
 app.use(require('./routes/disposables'));
 app.use(require('./routes/bloods'));
+app.use(require('./routes/links'));
 
 app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'That page does not exist.' }));
 

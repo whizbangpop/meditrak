@@ -61,6 +61,9 @@
     <a class="allergy allergy-unknown" href="/profile"><b>Allergies</b><span>Not recorded. Add them in your details, or note "None known".</span></a>
   <% } %>
 <% } %>
+<% if (user && legacyAccount && currentPath !== '/profile') { %>
+  <a class="flash flash-info migrate-banner" href="/profile#account">Meditrak now signs in with <%= ssoName %>. Move your account so you can keep signing in.</a>
+<% } %>
 <% if (flash) { %>
   <div class="flash flash-<%= flash.type %>" role="status"><%= flash.message %></div>
 <% } %>

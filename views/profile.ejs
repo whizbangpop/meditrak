@@ -3,6 +3,13 @@
 <% if (isSetup) { %>
   <p class="lead">Welcome! Set up your profile so reminders arrive at the right local time.</p>
 <% } %>
+<% if (sso.canMigrate) { %>
+  <section class="card stack migrate-box">
+    <h2>Already use Meditrak?</h2>
+    <p>Meditrak now signs in with <%= sso.name %>. If you had an account before, bring it over instead of starting again: sign in once with <%= sso.legacyName %> and your medicines, stock and history move to this <%= sso.name %> account.</p>
+    <p><a class="btn btn-primary" href="/auth/migrate">Bring my account over</a></p>
+  </section>
+<% } %>
 <% if (typeof error !== 'undefined' && error) { %><div class="flash flash-error"><%= error %></div><% } %>
 
 <form method="post" action="/profile" class="card stack">
@@ -69,9 +76,39 @@
     <button type="button" class="btn" data-install hidden>Install Meditrak</button>
   </section>
 
+  <section class="card stack" id="account">
+    <h2>Sign-in</h2>
+    <% if (legacyAccount) { %>
+      <p>Meditrak now signs in with <strong><%= sso.name %></strong>, but this account still uses your old sign-in. Move it now: sign in with <%= sso.name %> once and everything here comes with you. After that, use <%= sso.name %> to sign in.</p>
+      <p><a class="btn btn-primary" href="/auth/move">Move my account to <%= sso.name %></a></p>
+    <% } else { %>
+      <p class="muted">You sign in with your <strong><%= sso.name %></strong> account<%= user.email ? ' (' + user.email + ')' : '' %>. Change your name, e-mail or password in <%= sso.name %>.</p>
+    <% } %>
+  </section>
+
+  <section class="card stack" id="linked-apps">
+    <h2>Linked apps</h2>
+    <p class="muted">Other <%= sso.name %> services you've connected to Meditrak. Unlink one to cut off its access straight away.</p>
+    <% if (linkedApps.length) { %>
+      <ul class="stack">
+        <% linkedApps.forEach(function (l) { %>
+          <li class="row-actions">
+            <span class="grow"><strong><%= l.appName %></strong> <span class="small muted">linked <%= u.fmtDate(l.created_at.slice(0, 10)) %> · <%= l.last_used_at ? 'last used ' + u.fmtDateTime(l.last_used_at, tz) : 'never used' %></span>
+              <% if (l.scopeText.length) { %><br><span class="small muted"><%= l.scopeText.join(' · ') %></span><% } %></span>
+            <form method="post" action="/profile/links/<%= l.client %>/revoke" data-confirm="Unlink <%= l.appName %>?"><%- csrf %><button class="btn btn-ghost">Unlink</button></form>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else if (sso.labelsUrl) { %>
+      <p><a class="btn" href="<%= sso.labelsUrl %>">Connect the label printer</a></p>
+    <% } else { %>
+      <p class="small muted">No apps linked.</p>
+    <% } %>
+  </section>
+
   <section class="card stack" id="api-keys">
     <h2>API keys</h2>
-    <p class="muted">Let another app, such as the label printer, read your medicines and schedules. A key can only read, never change anything. Revoke it to cut off access.</p>
+    <p class="muted">For apps that can't link through <%= sso.name %>: a key lets them read your medicines and schedules, never change anything. Revoke it to cut off access.</p>
     <% if (newToken) { %>
       <div class="flash flash-success stack" role="status">
         <p><strong>New key for <%= newToken.name %>.</strong> Copy it now: it won't be shown again.</p>

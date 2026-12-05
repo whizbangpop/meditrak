@@ -4,9 +4,10 @@
   <%- include('partials/logo', { size: 'xl' }) %>
   <p class="lead">Track your medications, every box and vial you receive, and get reminders on your phone.</p>
   <% if (oidcConfigured) { %>
-    <a class="btn btn-primary btn-block" href="/auth/login">Sign in with <%= providerName %></a>
+    <a class="btn btn-primary btn-block btn-sso" href="/auth/login">Sign in with <%= providerName %></a>
+    <p class="hint center">One account for Meditrak and your other <%= providerName %> services.</p>
   <% } else { %>
-    <p class="flash flash-warn">Sign-in isn't configured yet. Set <code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code> and <code>OIDC_CLIENT_SECRET</code>.</p>
+    <p class="flash flash-warn">Sign-in isn't configured yet. Set <code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code> and <code>OIDC_CLIENT_SECRET</code> to your myHearth (authentik) provider.</p>
   <% } %>
   <% if (devLogin) { %>
     <form method="post" action="/auth/dev" class="card stack dev-login">

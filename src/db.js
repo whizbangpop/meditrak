@@ -212,5 +212,9 @@ addColumn('profiles', 'weight_kg', 'REAL');
 addColumn('profiles', 'gp_practice', 'TEXT');
 addColumn('profiles', 'allergies', 'TEXT');
 addColumn('dose_logs', 'reason', 'TEXT');
+// Linked apps (e.g. the label printing service): a key issued through the
+// account-linking flow rather than created by hand. client names the app.
+addColumn('api_tokens', 'client', 'TEXT');
+addColumn('api_tokens', 'scopes', 'TEXT');
 
 module.exports = db;

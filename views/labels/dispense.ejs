@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= title %></h1></div>
+
+<% if (!configured) { %>
+  <section class="card stack">
+    <p>The label printing service isn't set up on this Meditrak server.</p>
+    <p class="hint">Your administrator sets <code>LABELS_URL</code> and <code>LABELS_LINK_SECRET</code> to turn it on.</p>
+  </section>
+<% } else if (!linked) { %>
+  <section class="card stack">
+    <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+    <p>Print a label of your medicines and doses on your label printer. First link <strong><%= labelsName %></strong> to Meditrak: you'll sign in there with your <%= ssoName %> account and approve the link here.</p>
+    <p><a class="btn btn-primary" href="<%= connectUrl %>">Connect <%= labelsName %></a></p>
+  </section>
+<% } else { %>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/labels/print" class="stack" id="dispense-form" data-rows="<%= template && template.table ? template.table.rows : 0 %>">
+    <%- csrf %>
+    <section class="card stack">
+      <h2>Doses to include</h2>
+      <% if (!rows.length) { %>
+        <p class="muted">No current medicines. <a href="/medications/new">Add one</a> first.</p>
+      <% } else { %>
+        <table class="results-table dispense-table">
+          <thead><tr><th><span class="sr-only">Include</span></th><th>Time</th><th>Medicine</th><th>Dose</th><th>Schedule</th></tr></thead>
+          <tbody>
+          <% let ticked = 0; const max = template && template.table ? template.table.rows : 8;
+             rows.forEach(r => { const on = r.timed && ticked < max; if (on) ticked++; %>
+            <tr class="<%= r.timed ? '' : 'muted' %>">
+              <td><input type="checkbox" name="keys" value="<%= r.key %>" <%= on ? 'checked' : '' %> aria-label="<%= (r.time || 'No time') + ' ' + r.medication %>"></td>
+              <td class="mono"><%= r.time || '–' %></td>
+              <td><%= r.medication %></td>
+              <td><%= r.dose %></td>
+              <td class="small muted"><%= r.schedule %></td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table>
+        <p class="hint" data-dispense-count><% if (template && template.table) { %>The label holds up to <%= template.table.rows %> doses.<% } %></p>
+      <% } %>
+    </section>
+
+    <section class="card stack">
+      <h2>Print</h2>
+      <div class="label-preview" data-preview hidden><img alt="Label preview"></div>
+      <p class="hint" data-preview-msg></p>
+      <div class="grid-2">
+        <label>Printer
+          <select name="printer">
+            <% if (!printers.length) { %><option value="">No printer is online</option><% } %>
+            <% printers.forEach(p => { %><option value="<%= p.id %>"><%= p.name %><%= p.online ? '' : ' (offline)' %></option><% }) %>
+          </select>
+        </label>
+        <label>Copies
+          <input type="number" name="copies" min="1" max="20" value="1">
+        </label>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn" data-preview-btn>Preview</button>
+        <button class="btn btn-primary" <%= rows.length && printers.length ? '' : 'disabled' %>>Print label</button>
+      </div>
+      <p class="hint">Template: <%= template ? template.name : '—' %>, printed by <%= labelsName %>.</p>
+    </section>
+  </form>
+<% } %>
+<%- include('../partials/footer') %>

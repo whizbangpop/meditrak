@@ -19,9 +19,11 @@ A self-hosted, server-rendered medication tracker you can install on your phone 
   alerts for low stock, days of supply left, expiring and expired items.
 - **Reminders** — Web Push notifications at each dose time with a *Mark taken* button, and an
   optional follow-up if a dose hasn't been logged.
-- **Accounts** — sign in with any OpenID Connect provider; each user creates their own
-  profile (name, time zone, reminder preferences) and only sees their own data. JSON export
-  and full account deletion are on the Profile page.
+- **Accounts** — sign in with **myHearth** (authentik), or any OpenID Connect provider; each
+  user creates their own profile (name, time zone, reminder preferences) and only sees their
+  own data. JSON export and full account deletion are on the Profile page.
+- **Label printing** — link the label printing service to your account through myHearth, then
+  *Medicines → Print label* prints your doses on a Brother label printer.
 
 ## Quick start (local)
 
@@ -36,8 +38,10 @@ computer first.
 ## Production
 
 1. Copy `.env.example` to `.env` and fill in `BASE_URL` and the `OIDC_*` values.
-2. In your identity provider create a confidential OIDC client with redirect URI
-   `https://<your host>/auth/callback` (and post-logout URI `https://<your host>/login`).
+2. In myHearth (authentik) create an **OAuth2/OpenID Provider** and an application for it
+   (see *Signing in with myHearth* below), or a confidential OIDC client in another provider,
+   with redirect URI `https://<your host>/auth/callback` (and post-logout URI
+   `https://<your host>/login`).
 3. Run it:
    ```bash
    docker compose up -d --build
@@ -60,10 +64,67 @@ up. Keep `VAPID_*` keys stable or devices will need to re-enable notifications.
   from the Home Screen, then Profile → *Enable notifications*. iOS doesn't show notification
   action buttons, so tap the notification to open the app and log the dose.
 
+## Signing in with myHearth
+
+In authentik (`auth.myhearth.uk`):
+
+1. **Applications → Providers → Create → OAuth2/OpenID Provider**, named `Meditrak`.
+   * Client type **Confidential**; copy the client ID and secret into `OIDC_CLIENT_ID` /
+     `OIDC_CLIENT_SECRET`.
+   * Redirect URIs: `https://<your host>/auth/callback` (strict).
+   * Scopes: `openid`, `email`, `profile` (the defaults).
+   * **Subject mode: Based on the User's hashed ID** (the default). Keep it the same on the
+     label printing service's provider: linking checks that both see the same subject.
+2. **Applications → Create**: name `Meditrak`, slug `meditrak`, provider `Meditrak`, launch URL
+   `https://<your host>/`. Bind the groups that may use it.
+3. `OIDC_ISSUER=https://auth.myhearth.uk/application/o/meditrak/` and `OIDC_PROVIDER_NAME=myHearth`.
+
+To show Meditrak on the HendoNET portal's Home page, add it under **Home Links**.
+
+### Moving to myHearth
+
+Accounts belong to a sign-in (provider + subject), so switching `OIDC_ISSUER` would otherwise
+give everyone a new, empty account. Three ways to bring accounts over, use any of them:
+
+* **Signed in already:** anyone still signed in with the old provider sees a banner and a
+  *Move my account to myHearth* button on Profile. They sign in to myHearth once and the
+  account moves. Sessions last 30 days, so most regular users take this route.
+* **Prove it with the old sign-in:** set `LEGACY_OIDC_*` to the old provider and add
+  `https://<your host>/auth/migrate/callback` to its redirect URIs. Someone who lands on a
+  new, empty myHearth account gets *Bring my account over* on the profile page; they sign in
+  with the old provider once and their account (medicines, stock, history, reminders) moves.
+* **Match by e-mail:** `OIDC_MIGRATE_BY_EMAIL=true` moves an account automatically on first
+  myHearth sign-in when exactly one old account has the same e-mail address. Only turn this on
+  if the old provider verified every address.
+
+A move never overwrites data: the myHearth account it moves onto must be empty. Linked apps
+are unlinked by a move, so link them again afterwards. Remove the `LEGACY_OIDC_*` settings
+once everyone has moved.
+
+## Label printing (linked through myHearth)
+
+People link the [label printing service](https://github.com/whizbangpop/label-printing) to
+their own account; nobody copies keys around.
+
+1. Generate a secret (`openssl rand -hex 32`) and set it as `LABELS_LINK_SECRET` here and
+   `MEDITRAK_LINK_SECRET` on the label server, with `LABELS_URL` here and `MEDITRAK_URL` there.
+   The label server needs myHearth sign-in turned on (its own OAuth2/OpenID provider).
+2. A person clicks **Connect Meditrak** on the label site (or *Medicines → Print label* here).
+   Meditrak checks they're the same myHearth user on both, asks them to approve, and gives
+   the label server a key for their account only (`medications:read` and `labels:print`).
+3. **Medicines → Print label** lists their doses, shows a preview and prints on their label
+   printer. The label site's *Load from Meditrak* also loads their own list.
+4. Unlink on **Profile → Linked apps** or on the label site; either side revokes the key.
+
+**Behind Cloudflare Access:** the server-to-server calls go to `/api/v1` on each side. Give each
+host a **Service Auth** Access application on path `api/v1` (Meditrak already needs one for the
+API below) and set `LABELS_CF_ACCESS_CLIENT_ID` / `_SECRET` here and
+`MEDITRAK_CF_ACCESS_CLIENT_ID` / `_SECRET` on the label server.
+
 ## Read-only API (label printer)
 
-Other apps can read your current medicines and schedules with a personal API key, e.g. the
-label printer's *Meditrak medication schedule* template.
+Other apps can read your current medicines and schedules with an API key: one issued by
+linking (above), or a personal key for apps that can't link.
 
 1. **Profile → API keys → Create key.** Copy the key (it starts `mtk_`); it's shown once. Only a
    hash is stored. Each key belongs to one person and only ever sees that person's data.
@@ -83,14 +144,18 @@ sends the token's `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers as w
 ```
 src/
   server.js        Express app, sessions (signed cookie), CSRF, routing
-  auth.js          OIDC (authorization code + PKCE), dev login, logout
+  auth.js          OIDC (authorization code + PKCE) with myHearth, moving accounts, dev login, logout
+  accounts.js      Moving an account onto a new sign-in
+  links.js         Linked apps: the link (authorization code) flow, calling the label service
+  medlist.js       Current medicines as data, and as label rows
   db.js            SQLite schema (better-sqlite3)
   schedule.js      Dose time engine (time-zone and DST aware)
   stock.js         Stock maths, dose recording/undo, disposable usage
   push.js          VAPID/web-push, reminder scheduler (every 30s), signed action tokens
-  apitokens.js     Read-only API keys (hashed), create / list / revoke
+  apitokens.js     API keys (hashed): personal keys and linked-app keys with scopes
   routes/          doses (Today, history), medications (+stock, schedules), disposables, bloods, profile, push API,
-                   api (read-only /api/v1, API-key auth)
+                   api (/api/v1: read-only data with API keys, link token/revoke), links (approve
+                   a link, unlink, dispense label)
 views/             EJS templates
 public/            CSS, client JS, service worker, manifest, icons
 ```

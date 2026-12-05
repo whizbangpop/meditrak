@@ -1,0 +1,29 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1><%= title %></h1></div>
+<section class="card stack link-card">
+  <% if (problem) { %>
+    <div class="flash flash-error" role="alert"><%= problem.error %></div>
+    <div class="row-actions">
+      <% if (problem.action) { %><a class="btn btn-primary" href="<%= problem.action.href %>"><%= problem.action.text %></a><% } %>
+      <form method="post" action="/link/authorize">
+        <%- csrf %>
+        <% Object.entries(params).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+        <button class="btn" name="decision" value="deny">Cancel</button>
+      </form>
+    </div>
+  <% } else { %>
+    <p><strong><%= app.name %></strong> wants to link to your Meditrak account, <strong><%= profile.display_name %></strong>. You're signed in to both with the same <%= ssoName %> account.</p>
+    <p class="form-section">It will be able to</p>
+    <ul class="scope-list">
+      <% scopes.forEach(s => { %><li><%= s %></li><% }) %>
+    </ul>
+    <p class="hint">It can't change anything in Meditrak. Unlink it at any time on your Profile page or in <%= app.name %>.</p>
+    <form method="post" action="/link/authorize" class="row-actions">
+      <%- csrf %>
+      <% Object.entries(params).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+      <button class="btn btn-primary" name="decision" value="allow">Allow</button>
+      <button class="btn" name="decision" value="deny">Cancel</button>
+    </form>
+  <% } %>
+</section>
+<%- include('partials/footer') %>

@@ -103,6 +103,7 @@ app.use((req, res, next) => {
 
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.use(require('./auth'));
+app.use('/api/v1', require('./routes/api'));
 app.use('/api', require('./routes/push'));
 
 // Everything below needs a signed-in user with a profile

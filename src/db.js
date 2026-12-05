@@ -181,6 +181,18 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+-- Read-only API keys, e.g. for a label printer. Only a SHA-256 hash of the
+-- key is stored; the key itself is shown once when it is created.
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  last_used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_api_tokens_user ON api_tokens(user_id);
+
 CREATE TABLE IF NOT EXISTS notification_log (
   schedule_id INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
   scheduled_for TEXT NOT NULL,

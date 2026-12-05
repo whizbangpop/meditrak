@@ -69,6 +69,32 @@
     <button type="button" class="btn" data-install hidden>Install Meditrak</button>
   </section>
 
+  <section class="card stack" id="api-keys">
+    <h2>API keys</h2>
+    <p class="muted">Let another app, such as the label printer, read your medicines and schedules. A key can only read, never change anything. Revoke it to cut off access.</p>
+    <% if (newToken) { %>
+      <div class="flash flash-success stack" role="status">
+        <p><strong>New key for <%= newToken.name %>.</strong> Copy it now: it won't be shown again.</p>
+        <input readonly value="<%= newToken.token %>" aria-label="New API key" style="font-family: var(--mono, monospace)">
+      </div>
+    <% } %>
+    <% if (tokens.length) { %>
+      <ul class="stack">
+        <% tokens.forEach(function (t) { %>
+          <li class="row-actions">
+            <span><strong><%= t.name %></strong> <span class="small muted">created <%= u.fmtDate(t.created_at.slice(0, 10)) %> · <%= t.last_used_at ? 'last used ' + u.fmtDateTime(t.last_used_at, tz) : 'never used' %></span></span>
+            <form method="post" action="/profile/tokens/<%= t.id %>/revoke" data-confirm="Revoke the key for <%= t.name %>?"><%- csrf %><button class="btn btn-ghost">Revoke</button></form>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <form method="post" action="/profile/tokens" class="row-actions">
+      <%- csrf %>
+      <label>Name <input name="name" value="Label printer" maxlength="60" autocomplete="off"></label>
+      <button class="btn">Create key</button>
+    </form>
+  </section>
+
   <section class="card stack">
     <h2>Your data</h2>
     <div class="row-actions">

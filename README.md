@@ -60,6 +60,24 @@ up. Keep `VAPID_*` keys stable or devices will need to re-enable notifications.
   from the Home Screen, then Profile → *Enable notifications*. iOS doesn't show notification
   action buttons, so tap the notification to open the app and log the dose.
 
+## Read-only API (label printer)
+
+Other apps can read your current medicines and schedules with a personal API key, e.g. the
+label printer's *Meditrak medication schedule* template.
+
+1. **Profile → API keys → Create key.** Copy the key (it starts `mtk_`); it's shown once. Only a
+   hash is stored. Each key belongs to one person and only ever sees that person's data.
+2. Call `GET /api/v1/medications` with `Authorization: Bearer mtk_...`. It returns the profile name
+   and every non-archived medicine with its active schedules: times, days, dose and a short dose
+   ("2 tablets", "125 mg (0.5 ml)"). The API can't change anything.
+3. Revoke the key on the Profile page to cut off access immediately. Deleting your account deletes
+   your keys.
+
+**Behind Cloudflare Access:** Access would send API calls to its login page. Create a service token
+(Zero Trust → Access → Service credentials) and a second self-hosted application for your Meditrak
+host with **path `api/v1`** and a **Service Auth** policy that includes that token. The calling app
+sends the token's `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers as well as the API key.
+
 ## How it fits together
 
 ```
@@ -70,7 +88,9 @@ src/
   schedule.js      Dose time engine (time-zone and DST aware)
   stock.js         Stock maths, dose recording/undo, disposable usage
   push.js          VAPID/web-push, reminder scheduler (every 30s), signed action tokens
-  routes/          doses (Today, history), medications (+stock, schedules), disposables, bloods, profile, push API
+  apitokens.js     Read-only API keys (hashed), create / list / revoke
+  routes/          doses (Today, history), medications (+stock, schedules), disposables, bloods, profile, push API,
+                   api (read-only /api/v1, API-key auth)
 views/             EJS templates
 public/            CSS, client JS, service worker, manifest, icons
 ```

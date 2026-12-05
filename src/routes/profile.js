@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { DateTime } = require('luxon');
 const db = require('../db');
 const { str, num, isDate } = require('../util');
+const { createToken, listTokens, revokeToken } = require('../apitokens');
 
 const TIMEZONES = (() => {
   try {
@@ -11,11 +12,12 @@ const TIMEZONES = (() => {
   }
 })();
 
-function render(res, { isSetup, values, error }) {
+function render(res, { isSetup, values, error, newToken = null }) {
   const subs = res.locals.user
     ? db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').get(res.locals.user.id).n
     : 0;
-  res.render('profile', { title: isSetup ? 'Create your profile' : 'Profile', isSetup, values, error, timezones: TIMEZONES, subs });
+  const tokens = res.locals.user ? listTokens(res.locals.user.id) : [];
+  res.render('profile', { title: isSetup ? 'Create your profile' : 'Profile', isSetup, values, error, timezones: TIMEZONES, subs, tokens, newToken });
 }
 
 router.get('/profile/setup', (req, res) => {
@@ -97,6 +99,21 @@ router.get('/profile/export', (req, res) => {
   };
   res.setHeader('Content-Disposition', `attachment; filename="meditrak-export-${new Date().toISOString().slice(0, 10)}.json"`);
   res.json(data);
+});
+
+// API keys for read-only access (e.g. the label printer). The new key is
+// rendered straight into this response, never stored or put in the session.
+router.post('/profile/tokens', (req, res) => {
+  const name = (str(req.body.name) || 'Label printer').slice(0, 60);
+  const token = createToken(req.user.id, name);
+  res.set('Cache-Control', 'no-store');
+  render(res, { isSetup: false, values: req.profile, newToken: { name, token } });
+});
+
+router.post('/profile/tokens/:id/revoke', (req, res) => {
+  const ok = revokeToken(req.user.id, Number(req.params.id));
+  req.flash(ok ? 'success' : 'error', ok ? 'API key revoked. Anything using it can no longer read your data.' : 'That API key was not found.');
+  res.redirect('/profile#api-keys');
 });
 
 router.post('/profile/delete', (req, res) => {

@@ -49,6 +49,7 @@ const moveAccount = db.transaction((userId, identity) => {
        last_login_at = ? WHERE id = ?`
   ).run(identity.issuer, identity.subject, identity.email || null, identity.name || null, new Date().toISOString(), userId);
   db.prepare('DELETE FROM api_tokens WHERE user_id = ? AND client IS NOT NULL').run(userId);
+  db.prepare('DELETE FROM claude_links WHERE user_id = ?').run(userId);
   console.log(`[accounts] user ${userId} moved to ${identity.issuer}`); // no personal data in logs
   return db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
 });

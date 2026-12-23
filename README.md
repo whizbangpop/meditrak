@@ -15,6 +15,7 @@ A self-hosted, server-rendered medication tracker you can install on your phone 
 - **Blood tests** — define each test you track (name, unit, optional minimum/maximum range),
   record all the results from one blood draw in a single form, and see each test charted over
   time with dashed marker lines at the range limits and out-of-range results flagged.
+- **Claude** — link Meditrak to your own Claude account and ask Claude about your blood results.
 - **Today view** — take / adjust / skip each dose, undo mistakes (stock is restored), plus
   alerts for low stock, days of supply left, expiring and expired items.
 - **Reminders** — Web Push notifications at each dose time with a *Mark taken* button, and an
@@ -121,6 +122,34 @@ host a **Service Auth** Access application on path `api/v1` (Meditrak already ne
 API below) and set `LABELS_CF_ACCESS_CLIENT_ID` / `_SECRET` here and
 `MEDITRAK_CF_ACCESS_CLIENT_ID` / `_SECRET` on the label server.
 
+## Analysing blood results with Claude
+
+People can link Meditrak to their own Claude account. The analysis happens in Claude, on their
+Claude plan, so there's no API key to set up and nothing for the server to pay.
+
+Anthropic [doesn't allow](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use)
+other apps to offer Claude sign-in or use someone's subscription for them, so Meditrak doesn't call
+Claude. Instead it's a [custom connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+(remote MCP server) that Claude reads from:
+
+1. **Blood tests → Analyse with Claude** shows the address to add in Claude (`https://<your host>/mcp`).
+2. Claude sends the person to Meditrak to sign in and approve. Blood results are always included;
+   current medicines only if they tick the box.
+3. They ask Claude about their results in any chat. Access is read-only. Unlink on the same page or
+   on Profile; that cuts Claude off immediately.
+
+What Claude reads is sent to Anthropic. Meditrak never sees any Claude credentials. Claude Code
+isn't supported, only the Claude apps (web, desktop, mobile).
+
+**Network:** Claude connects from Anthropic's servers, so Meditrak must be reachable from the
+internet over HTTPS on port 443, and `BASE_URL` must be exactly the public address. A server that's
+only on your home network or VPN won't work.
+
+**Behind Cloudflare Access:** Claude can't send a service token. Add a **Bypass** application for the
+paths `mcp`, `oauth/token`, `oauth/register`, `.well-known/oauth-protected-resource*` and
+`.well-known/oauth-authorization-server`. These hold no data without a token Meditrak issued. Leave
+`oauth/authorize` behind Access, since people open that one in their browser.
+
 ## Read-only API (label printer)
 
 Other apps can read your current medicines and schedules with an API key: one issued by
@@ -147,6 +176,8 @@ src/
   auth.js          OIDC (authorization code + PKCE) with myHearth, moving accounts, dev login, logout
   accounts.js      Moving an account onto a new sign-in
   links.js         Linked apps: the link (authorization code) flow, calling the label service
+  claude.js        The link to a person's Claude account (tokens)
+  bloodlist.js     Blood results as data, for Claude
   medlist.js       Current medicines as data, and as label rows
   db.js            SQLite schema (better-sqlite3)
   schedule.js      Dose time engine (time-zone and DST aware)
@@ -155,7 +186,8 @@ src/
   apitokens.js     API keys (hashed): personal keys and linked-app keys with scopes
   routes/          doses (Today, history), medications (+stock, schedules), disposables, bloods, profile, push API,
                    api (/api/v1: read-only data with API keys, link token/revoke), links (approve
-                   a link, unlink, dispense label)
+                   a link, unlink, dispense label), claude (approve/unlink Claude), mcp (what Claude
+                   calls: OAuth endpoints and the read-only MCP server)
 views/             EJS templates
 public/            CSS, client JS, service worker, manifest, icons
 ```

@@ -12,6 +12,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "better-sqlite3": "^11.7.0",
     "cookie-session": "^2.1.0",
     "dotenv": "^16.4.5",
@@ -20,6 +21,7 @@
     "helmet": "^8.0.0",
     "luxon": "^3.5.0",
     "openid-client": "^5.7.1",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "zod": "^4.6.7"
   }
 }

@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../db');
 const u = require('../util');
+const { flag } = require('../bloodlist');
 
 const getType = (req, id) => {
   const t = db.prepare('SELECT * FROM blood_test_types WHERE id = ? AND user_id = ?').get(Number(id), req.user.id);
@@ -24,9 +25,6 @@ const series = (typeId) =>
     .all(typeId);
 
 const chartData = (t, points) => ({ unit: t.unit || '', min: t.range_min, max: t.range_max, points: points.map((p) => [p.date, p.value]) });
-
-/** 'low' / 'high' / '' against the type's reference range */
-const flag = (t, v) => (t.range_min !== null && v < t.range_min ? 'low' : t.range_max !== null && v > t.range_max ? 'high' : '');
 
 function parseType(b) {
   const v = {

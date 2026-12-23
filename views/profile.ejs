@@ -106,6 +106,17 @@
     <% } %>
   </section>
 
+  <section class="card stack" id="claude">
+    <h2>Claude</h2>
+    <% if (claudeLink) { %>
+      <p class="muted">Linked <%= u.fmtDate(claudeLink.created_at.slice(0, 10)) %> · <%= claudeLink.last_used_at ? 'last used ' + u.fmtDateTime(claudeLink.last_used_at, tz) : 'never used' %>. <%= claudeLink.scopeText.join(' · ') %>.</p>
+      <form method="post" action="/bloods/claude/unlink" data-confirm="Unlink Claude?"><%- csrf %><button class="btn btn-ghost">Unlink</button></form>
+    <% } else { %>
+      <p class="muted">Link your Claude account to ask Claude about your blood results.</p>
+      <p><a class="btn" href="/bloods/claude">Link Claude</a></p>
+    <% } %>
+  </section>
+
   <section class="card stack" id="api-keys">
     <h2>API keys</h2>
     <p class="muted">For apps that can't link through <%= sso.name %>: a key lets them read your medicines and schedules, never change anything. Revoke it to cut off access.</p>

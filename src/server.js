@@ -17,6 +17,7 @@ const assetVersion = crypto
   .digest('hex')
   .slice(0, 10);
 const push = require('./push');
+const tray = require('./tray');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -145,6 +146,7 @@ if (require.main === module) {
     console.log(`Meditrak listening on ${config.baseUrl} (port ${config.port})`);
     if (config.devLogin) console.warn('DEV_LOGIN is enabled — do not use this in production.');
     push.startScheduler();
+    tray.startScheduler();
   });
 }
 

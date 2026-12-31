@@ -1,0 +1,9 @@
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/band</item>
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+    <color name="band">#1F3A47</color>
+    <color name="paper">#EEF1F3</color>
+    <color name="brand">#D90F1C</color>
+</resources>

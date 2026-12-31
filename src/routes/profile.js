@@ -1,8 +1,9 @@
 const router = require('express').Router();
 const { DateTime } = require('luxon');
 const db = require('../db');
-const { str, num, isDate } = require('../util');
-const { createToken, listTokens, listLinks, revokeToken } = require('../apitokens');
+const { str, num, isDate, asyncHandler } = require('../util');
+const QRCode = require('qrcode');
+const { createToken, listTokens, listLinks, revokeToken, SCANNER_SCOPES } = require('../apitokens');
 const config = require('../config');
 const accounts = require('../accounts');
 const links = require('../links');
@@ -98,6 +99,8 @@ router.get('/profile/export', (req, res) => {
       ...m,
       stock_items: db.prepare('SELECT * FROM stock_items WHERE medication_id = ?').all(m.id),
       schedules: db.prepare('SELECT * FROM schedules WHERE medication_id = ?').all(m.id),
+      barcodes: db.prepare('SELECT code, pack_quantity, created_at FROM medication_barcodes WHERE medication_id = ?').all(m.id),
+      tray_doses: db.prepare('SELECT date, slot, units, settled FROM tray_doses WHERE medication_id = ? ORDER BY date, slot').all(m.id),
       linked_disposables: db.prepare('SELECT * FROM medication_disposables WHERE medication_id = ?').all(m.id),
     })),
     disposables: db.prepare('SELECT * FROM disposables WHERE user_id = ?').all(uid).map((d) => ({
@@ -115,18 +118,28 @@ router.get('/profile/export', (req, res) => {
   res.json(data);
 });
 
-// API keys for read-only access (e.g. the label printer). The new key is
-// rendered straight into this response, never stored or put in the session.
-router.post('/profile/tokens', (req, res) => {
-  const name = (str(req.body.name) || 'Label printer').slice(0, 60);
-  const token = createToken(req.user.id, name);
-  res.set('Cache-Control', 'no-store');
-  render(res, { isSetup: false, values: req.profile, newToken: { name, token } });
-});
+// Personal API keys: read-only (e.g. the label printer), or for the scanner app.
+// The new key is rendered straight into this response, never stored or put in the session.
+router.post(
+  '/profile/tokens',
+  asyncHandler(async (req, res) => {
+    const scanner = req.body.access === 'scanner';
+    const name = (str(req.body.name) || (scanner ? 'Barcode scanner' : 'Label printer')).slice(0, 60);
+    const token = scanner ? createToken(req.user.id, name, { scopes: SCANNER_SCOPES }) : createToken(req.user.id, name);
+    let qr = null;
+    if (scanner) {
+      const { cfAccessClientId: id, cfAccessClientSecret: secret } = config.scanner;
+      const pairing = { meditrak: config.baseUrl, key: token, ...(id && secret ? { cf_id: id, cf_secret: secret } : {}) };
+      qr = await QRCode.toDataURL(JSON.stringify(pairing), { errorCorrectionLevel: 'M', margin: 4, width: 320 });
+    }
+    res.set('Cache-Control', 'no-store');
+    render(res, { isSetup: false, values: req.profile, newToken: { name, token, qr } });
+  })
+);
 
 router.post('/profile/tokens/:id/revoke', (req, res) => {
   const ok = revokeToken(req.user.id, Number(req.params.id));
-  req.flash(ok ? 'success' : 'error', ok ? 'API key revoked. Anything using it can no longer read your data.' : 'That API key was not found.');
+  req.flash(ok ? 'success' : 'error', ok ? 'API key revoked. Anything using it no longer has access.' : 'That API key was not found.');
   res.redirect('/profile#api-keys');
 });
 

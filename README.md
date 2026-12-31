@@ -121,6 +121,24 @@ host a **Service Auth** Access application on path `api/v1` (Meditrak already ne
 API below) and set `LABELS_CF_ACCESS_CLIENT_ID` / `_SECRET` here and
 `MEDITRAK_CF_ACCESS_CLIENT_ID` / `_SECRET` on the label server.
 
+## Barcode scanner app (Zebra Android)
+
+`scanner-app/` is an Android app for Zebra scanners: book medicines in by barcode, fill a
+medication tray, and correct doses that weren't taken. See [scanner-app/README.md](scanner-app/README.md)
+to install it. To connect it, open **Profile → API keys**, create a key with **Scanner app** access and
+scan the QR code (it uses `BASE_URL` as the address).
+
+**The tray.** Each medicine sits in an AM or PM compartment for a day. At the tray times (10:00 and
+22:00 unless changed in the app's settings) Meditrak records what is in the compartment as **taken**,
+whether or not the scanner is on; mark it *Not taken* in the app and it becomes a not-taken entry with
+the reason, and the stock is put back. A tray dose is logged against the scheduled dose in the same
+half of the day, so it shows on the chart and is never counted twice; if that dose is scheduled later
+than the tray time, Meditrak waits for it. A medicine with no schedule shows in History only.
+Tablets in the tray still count as stock until they are recorded.
+
+**Behind Cloudflare Access:** the app uses `/api/v1`, like the API below. Set
+`SCANNER_CF_ACCESS_CLIENT_ID` / `_SECRET` to a service token and the QR code will include it.
+
 ## Read-only API (label printer)
 
 Other apps can read your current medicines and schedules with an API key: one issued by
@@ -130,7 +148,7 @@ linking (above), or a personal key for apps that can't link.
    hash is stored. Each key belongs to one person and only ever sees that person's data.
 2. Call `GET /api/v1/medications` with `Authorization: Bearer mtk_...`. It returns the profile name
    and every non-archived medicine with its active schedules: times, days, dose and a short dose
-   ("2 tablets", "125 mg (0.5 ml)"). The API can't change anything.
+   ("2 tablets", "125 mg (0.5 ml)"). A read-only key can't change anything.
 3. Revoke the key on the Profile page to cut off access immediately. Deleting your account deletes
    your keys.
 
@@ -152,12 +170,17 @@ src/
   schedule.js      Dose time engine (time-zone and DST aware)
   stock.js         Stock maths, dose recording/undo, disposable usage
   push.js          VAPID/web-push, reminder scheduler (every 30s), signed action tokens
+  tray.js          Medication tray: filling, recording AM/PM automatically (every minute), corrections
+  barcode.js       Reads EAN/UPC and GS1 DataMatrix codes (expiry and LOT)
+  medforms.js      Validation shared by the web forms and the scanner API
   apitokens.js     API keys (hashed): personal keys and linked-app keys with scopes
   routes/          doses (Today, history), medications (+stock, schedules), disposables, bloods, profile, push API,
                    api (/api/v1: read-only data with API keys, link token/revoke), links (approve
                    a link, unlink, dispense label)
 views/             EJS templates
 public/            CSS, client JS, service worker, manifest, icons
+scanner-app/       Android app for Zebra barcode scanners (talks to /api/v1/scanner)
+test/              Server tests: npm test
 ```
 
 Doses are logged against a schedule *occurrence* (schedule + time), so each reminder slot can

@@ -200,6 +200,58 @@ CREATE TABLE IF NOT EXISTS notification_log (
   sent_at TEXT NOT NULL,
   PRIMARY KEY (schedule_id, scheduled_for, kind)
 );
+
+-- Barcodes assigned to medicines by the scanner app. GTIN/EAN/UPC codes are
+-- stored as 14 digits, so a pack's EAN-13 and its GS1 DataMatrix both match.
+CREATE TABLE IF NOT EXISTS medication_barcodes (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  medication_id INTEGER NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
+  pack_quantity REAL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (user_id, code)
+);
+
+-- Medication tray: one row per medicine per AM/PM compartment. units is
+-- tablets/capsules. They stay counted in stock until the dose is recorded.
+CREATE TABLE IF NOT EXISTS tray_doses (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  medication_id INTEGER NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
+  stock_item_id INTEGER REFERENCES stock_items(id) ON DELETE SET NULL,
+  date TEXT NOT NULL,
+  slot TEXT NOT NULL CHECK (slot IN ('am','pm')),
+  units REAL NOT NULL,
+  settled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (medication_id, date, slot)
+);
+CREATE INDEX IF NOT EXISTS ix_tray_user ON tray_doses(user_id, date);
+
+-- The dose(s) a settled tray compartment accounts for: usually one, more when
+-- several scheduled times fall in the same half of the day.
+CREATE TABLE IF NOT EXISTS tray_dose_parts (
+  id INTEGER PRIMARY KEY,
+  tray_dose_id INTEGER NOT NULL REFERENCES tray_doses(id) ON DELETE CASCADE,
+  schedule_id INTEGER REFERENCES schedules(id) ON DELETE SET NULL,
+  scheduled_for TEXT NOT NULL,
+  dose REAL NOT NULL,
+  dose_log_id INTEGER REFERENCES dose_logs(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS ix_tray_parts ON tray_dose_parts(tray_dose_id);
+CREATE INDEX IF NOT EXISTS ix_tray_parts_log ON tray_dose_parts(dose_log_id);
+
+-- Saves made by the scanner app, so a retry after a dropped connection
+-- can't book the same box in twice.
+CREATE TABLE IF NOT EXISTS api_requests (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_id TEXT NOT NULL,
+  body_hash TEXT NOT NULL,
+  response TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, request_id)
+);
 `);
 
 // ---- Additive migrations for databases created by earlier versions ----
@@ -212,6 +264,9 @@ addColumn('profiles', 'weight_kg', 'REAL');
 addColumn('profiles', 'gp_practice', 'TEXT');
 addColumn('profiles', 'allergies', 'TEXT');
 addColumn('dose_logs', 'reason', 'TEXT');
+// When each half of the medication tray is recorded as taken (local time)
+addColumn('profiles', 'tray_am_time', "TEXT NOT NULL DEFAULT '10:00'");
+addColumn('profiles', 'tray_pm_time', "TEXT NOT NULL DEFAULT '22:00'");
 // Linked apps (e.g. the label printing service): a key issued through the
 // account-linking flow rather than created by hand. client names the app.
 addColumn('api_tokens', 'client', 'TEXT');

@@ -1,6 +1,8 @@
-// JSON API for other apps. Two parts:
+// JSON API for other apps. Three parts:
 //  * /api/v1/link/*: server-to-server endpoints of the account-linking flow,
 //    authenticated with the linked app's secret (see src/links.js);
+//  * /api/v1/scanner/*: the barcode scanner app, which needs a personal key
+//    with the scanner:write scope (see src/routes/scanner.js);
 //  * everything else: read-only data, authenticated with an API key
 //    ("Authorization: Bearer mtk_..."), either a personal key or one issued to
 //    a linked app. Each key sees only its owner's data.
@@ -76,6 +78,19 @@ router.get('/medications', needScope('medications:read'), (req, res) => {
   res.json(list);
 });
 
+router.use('/scanner', needScope('scanner:write'), require('./scanner'));
+
 router.use((req, res) => res.status(404).json({ error: 'Not found' }));
+
+// Errors as JSON; error.code lets the scanner app tell "ask the user" from "failed"
+// eslint-disable-next-line no-unused-vars
+router.use((err, req, res, next) => {
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({
+    error: status >= 500 ? 'Meditrak hit an unexpected error. Please try again.' : err.message,
+    ...(err.code && status < 500 ? { code: err.code } : {}),
+  });
+});
 
 module.exports = router;

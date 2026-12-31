@@ -3,10 +3,10 @@ const { DateTime } = require('luxon');
 const db = require('../db');
 const S = require('../schedule');
 const stock = require('../stock');
+const { SKIP_REASONS: REASONS } = stock;
 const u = require('../util');
 
 const DUE_WINDOW_MIN = 60; // a dose is "due now" within an hour either side of its time
-const REASONS = ['Forgot', 'Chose not to', 'Felt unwell', 'Ran out', 'Advised to stop', 'Other'];
 const TABS = ['regular', 'prn', 'stopped'];
 
 const getMed = (uid, id) => db.prepare('SELECT * FROM medications WHERE id = ? AND user_id = ?').get(id, uid);

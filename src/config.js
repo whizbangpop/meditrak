@@ -56,6 +56,11 @@ module.exports = {
     cfAccessClientId: (process.env.LABELS_CF_ACCESS_CLIENT_ID || '').trim(),
     cfAccessClientSecret: (process.env.LABELS_CF_ACCESS_CLIENT_SECRET || '').trim(),
   },
+  // Included in the scanner app's pairing QR code when /api/v1 is behind Cloudflare Access
+  scanner: {
+    cfAccessClientId: (process.env.SCANNER_CF_ACCESS_CLIENT_ID || '').trim(),
+    cfAccessClientSecret: (process.env.SCANNER_CF_ACCESS_CLIENT_SECRET || '').trim(),
+  },
   // Local testing only: never enabled when NODE_ENV=production
   devLogin: process.env.DEV_LOGIN === 'true' && !isProd,
   vapidSubject:

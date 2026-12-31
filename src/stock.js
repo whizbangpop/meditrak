@@ -2,6 +2,9 @@ const { DateTime } = require('luxon');
 const db = require('./db');
 const { dosesPerDay } = require('./schedule');
 
+// Why a dose was not taken
+const SKIP_REASONS = ['Forgot', 'Chose not to', 'Felt unwell', 'Ran out', 'Advised to stop', 'Other'];
+
 const round = (n) => Math.round(n * 10000) / 10000;
 
 /** Amount of medicine (strength unit) in one stock unit: per tablet, or per ml for vials */
@@ -129,4 +132,4 @@ function undoDose(logId, userId) {
   })();
 }
 
-module.exports = { perUnit, isExpired, activeItems, stockSummary, linkedDisposables, recordDose, recordSkip, undoDose };
+module.exports = { SKIP_REASONS, perUnit, isExpired, activeItems, stockSummary, linkedDisposables, recordDose, recordSkip, undoDose };

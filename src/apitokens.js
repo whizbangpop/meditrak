@@ -4,7 +4,8 @@
 //
 // Two kinds share this table:
 //  * personal keys, created by hand on the Profile page (client IS NULL),
-//    which can read medicines;
+//    which can read medicines, or for the scanner app also add stock,
+//    medicines and tray doses (scanner:write);
 //  * linked-app keys, issued when someone links an app such as the label
 //    printing service through their myHearth account (client = the app's id),
 //    with the scopes they approved.
@@ -14,6 +15,7 @@ const db = require('./db');
 const PREFIX = 'mtk_';
 const hash = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const DEFAULT_SCOPES = ['medications:read'];
+const SCANNER_SCOPES = ['medications:read', 'scanner:write'];
 
 function createToken(userId, name, { client = null, scopes = DEFAULT_SCOPES } = {}) {
   const token = PREFIX + crypto.randomBytes(32).toString('base64url');
@@ -30,7 +32,7 @@ function createToken(userId, name, { client = null, scopes = DEFAULT_SCOPES } = 
 function listTokens(userId) {
   return db
     .prepare(
-      'SELECT id, name, created_at, last_used_at FROM api_tokens WHERE user_id = ? AND client IS NULL ORDER BY created_at DESC'
+      'SELECT id, name, scopes, created_at, last_used_at FROM api_tokens WHERE user_id = ? AND client IS NULL ORDER BY created_at DESC'
     )
     .all(userId);
 }
@@ -77,6 +79,7 @@ function userForToken(token) {
 }
 
 module.exports = {
+  SCANNER_SCOPES,
   createToken,
   listTokens,
   listLinks,

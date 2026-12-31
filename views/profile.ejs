@@ -119,18 +119,22 @@
 
   <section class="card stack" id="api-keys">
     <h2>API keys</h2>
-    <p class="muted">For apps that can't link through <%= sso.name %>: a key lets them read your medicines and schedules, never change anything. Revoke it to cut off access.</p>
+    <p class="muted">For apps that can't link through <%= sso.name %>: a <em>read only</em> key lets them see your medicines and schedules, never change anything. A <em>scanner app</em> key can also add medicines and stock, fill the tray and record doses. Revoke a key to cut off access.</p>
     <% if (newToken) { %>
       <div class="flash flash-success stack" role="status">
         <p><strong>New key for <%= newToken.name %>.</strong> Copy it now: it won't be shown again.</p>
         <input readonly value="<%= newToken.token %>" aria-label="New API key" style="font-family: var(--mono, monospace)">
+        <% if (newToken.qr) { %>
+          <p>Or open the Meditrak Scanner app and scan this code to connect it. Anyone who scans it gets the same access.</p>
+          <img src="<%= newToken.qr %>" width="320" height="320" alt="QR code that connects the scanner app" style="max-width: 100%; height: auto">
+        <% } %>
       </div>
     <% } %>
     <% if (tokens.length) { %>
       <ul class="stack">
         <% tokens.forEach(function (t) { %>
           <li class="row-actions">
-            <span><strong><%= t.name %></strong> <span class="small muted">created <%= u.fmtDate(t.created_at.slice(0, 10)) %> · <%= t.last_used_at ? 'last used ' + u.fmtDateTime(t.last_used_at, tz) : 'never used' %></span></span>
+            <span><strong><%= t.name %></strong> <span class="small muted"><%= (t.scopes || '').includes('scanner:write') ? 'scanner app' : 'read only' %> · created <%= u.fmtDate(t.created_at.slice(0, 10)) %> · <%= t.last_used_at ? 'last used ' + u.fmtDateTime(t.last_used_at, tz) : 'never used' %></span></span>
             <form method="post" action="/profile/tokens/<%= t.id %>/revoke" data-confirm="Revoke the key for <%= t.name %>?"><%- csrf %><button class="btn btn-ghost">Revoke</button></form>
           </li>
         <% }) %>
@@ -138,7 +142,13 @@
     <% } %>
     <form method="post" action="/profile/tokens" class="row-actions">
       <%- csrf %>
-      <label>Name <input name="name" value="Label printer" maxlength="60" autocomplete="off"></label>
+      <label>Name <input name="name" placeholder="e.g. Label printer" maxlength="60" autocomplete="off"></label>
+      <label>Access
+        <select name="access">
+          <option value="read">Read only</option>
+          <option value="scanner">Scanner app</option>
+        </select>
+      </label>
       <button class="btn">Create key</button>
     </form>
   </section>

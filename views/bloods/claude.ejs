@@ -1,0 +1,34 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= title %></h1></div>
+<p class="lead">Link Meditrak to your Claude account, then ask Claude about your results. It runs in Claude, on your own Claude plan.</p>
+
+<% if (link) { %>
+  <section class="card stack">
+    <h2>Claude is linked</h2>
+    <p class="muted small">Linked <%= u.fmtDate(link.created_at.slice(0, 10)) %> · <%= link.last_used_at ? 'last used ' + u.fmtDateTime(link.last_used_at, tz) : 'never used' %></p>
+    <ul class="scope-list"><% link.scopeText.forEach(s => { %><li><%= s %></li><% }) %></ul>
+    <p>Start a chat in Claude and ask, for example:</p>
+    <p class="note">Look at my blood results in Meditrak. What has changed over time, what is outside its range, and what should I ask my GP?</p>
+    <div class="row-actions">
+      <a class="btn btn-primary" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Open Claude</a>
+      <form method="post" action="/bloods/claude/unlink" data-confirm="Unlink Claude?"><%- csrf %><button class="btn btn-ghost">Unlink</button></form>
+    </div>
+  </section>
+<% } else { %>
+  <section class="card stack">
+    <h2>Link Claude</h2>
+    <ol class="scope-list">
+      <li>In Claude, open the connectors page and choose <strong>+ Add</strong>, then <strong>Add custom connector</strong>.</li>
+      <li>Paste this address and continue:
+        <input readonly value="<%= connectorUrl %>" aria-label="Connector address">
+      </li>
+      <li>Choose <strong>OAuth</strong> to sign in, with <strong>Automatic registration (DCR)</strong> if asked, then add it.</li>
+      <li>Connect it. Claude sends you back here to approve.</li>
+    </ol>
+    <p class="hint">Custom connectors work on Claude's free and paid plans. On Team and Enterprise plans, an owner has to add the connector first.</p>
+  </section>
+<% } %>
+
+<p class="hint">Claude can make mistakes and can't diagnose you. Check anything important with your GP or clinician, and don't change a medicine because of what it says.</p>
+<p><a class="btn btn-ghost" href="/bloods">← All blood tests</a></p>
+<%- include('../partials/footer') %>

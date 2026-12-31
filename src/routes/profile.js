@@ -6,6 +6,7 @@ const { createToken, listTokens, listLinks, revokeToken } = require('../apitoken
 const config = require('../config');
 const accounts = require('../accounts');
 const links = require('../links');
+const claude = require('../claude');
 
 const TIMEZONES = (() => {
   try {
@@ -31,7 +32,7 @@ function render(res, { isSetup, values, error, newToken = null }) {
     canMigrate: !!(config.legacyOidc.issuer && config.legacyOidc.clientId) && user && !accounts.isLegacy(user) && accounts.isEmptyAccount(user.id),
     labelsUrl: links.CLIENTS.labels ? `${links.CLIENTS.labels.url}/link/meditrak?return=meditrak` : null,
   };
-  res.render('profile', { title: isSetup ? 'Create your profile' : 'Profile', isSetup, values, error, timezones: TIMEZONES, subs, tokens, newToken, linkedApps, sso });
+  res.render('profile', { title: isSetup ? 'Create your profile' : 'Profile', isSetup, values, error, timezones: TIMEZONES, subs, tokens, newToken, linkedApps, sso, claudeLink: user ? claude.getLink(user.id) : null });
 }
 
 router.get('/profile/setup', (req, res) => {

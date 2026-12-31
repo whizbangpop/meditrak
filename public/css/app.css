@@ -329,7 +329,8 @@ input, select, textarea {
 input[type=number], input[type=time], input[type=date], input[type=datetime-local] { font-family: var(--f-data); font-size: .92rem; }
 input[type=checkbox], input[type=radio] { width: auto; min-height: 0; accent-color: var(--accent); }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
-label.check { display: flex; align-items: center; gap: 8px; font: 400 .92rem var(--f-ui); letter-spacing: 0; text-transform: none; color: var(--ink); }
+label.check { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; font: 400 .92rem var(--f-ui); letter-spacing: 0; text-transform: none; color: var(--ink); }
+label.check > input { flex: none; }
 .input-suffix { display: flex; align-items: center; gap: 8px; }
 .input-suffix input { flex: 1; }
 .input-suffix > span { font: 400 .85rem var(--f-data); color: var(--muted); letter-spacing: 0; text-transform: none; white-space: nowrap; }

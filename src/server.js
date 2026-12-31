@@ -51,6 +51,7 @@ app.use(
 );
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 app.use(express.json({ limit: '50kb' }));
+app.use(require('./routes/mcp')); // called by Claude with its own tokens: no session, no CSRF
 app.use(
   cookieSession({
     name: 'medtrack.sid',
@@ -126,6 +127,7 @@ app.use(require('./routes/doses'));
 app.use(require('./routes/medications'));
 app.use(require('./routes/disposables'));
 app.use(require('./routes/bloods'));
+app.use(require('./routes/claude'));
 app.use(require('./routes/links'));
 
 app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'That page does not exist.' }));

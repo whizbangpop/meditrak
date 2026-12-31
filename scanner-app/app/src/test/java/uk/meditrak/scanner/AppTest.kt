@@ -91,6 +91,7 @@ class AppTest {
         assertEquals(DataWedge.SCAN_ACTION, params("INTENT").getString("intent_action"))
         assertEquals("2", params("INTENT").getString("intent_delivery"))
         assertEquals("false", params("KEYSTROKE").getString("keystroke_output_enabled"))
+        assertEquals("true", params("BARCODE").getString("decoder_code93")) // off by default in DataWedge
         assertTrue(configs.any { it.containsKey("APP_LIST") })
         shot("1-connect")
     }

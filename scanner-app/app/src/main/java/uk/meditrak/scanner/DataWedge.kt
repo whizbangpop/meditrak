@@ -28,7 +28,7 @@ object DataWedge {
         setPlugin(context, "BARCODE", appList = true) {
             putString("scanner_selection", "auto")
             putString("scanner_input_enabled", "true")
-            for (d in listOf("datamatrix", "qrcode", "ean13", "ean8", "upca", "code128", "code39"))
+            for (d in listOf("datamatrix", "qrcode", "ean13", "ean8", "upca", "code128", "code39", "code93"))
                 putString("decoder_$d", "true")
         }
         setPlugin(context, "INTENT") {

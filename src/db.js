@@ -193,6 +193,21 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 );
 CREATE INDEX IF NOT EXISTS ix_api_tokens_user ON api_tokens(user_id);
 
+-- Claude connector: one link per person (see src/claude.js). Token hashes
+-- only; the *_expires and rotated_at columns are epoch milliseconds.
+CREATE TABLE IF NOT EXISTS claude_links (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  scopes TEXT NOT NULL,
+  access_hash TEXT NOT NULL UNIQUE,
+  access_expires INTEGER NOT NULL,
+  refresh_hash TEXT NOT NULL UNIQUE,
+  refresh_expires INTEGER NOT NULL,
+  prev_refresh_hash TEXT,
+  rotated_at INTEGER,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  last_used_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS notification_log (
   schedule_id INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
   scheduled_for TEXT NOT NULL,

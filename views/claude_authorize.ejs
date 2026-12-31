@@ -1,0 +1,19 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1><%= title %></h1></div>
+<section class="card stack link-card">
+  <p><strong>Claude</strong> wants to link to your Meditrak account, <strong><%= profile.display_name %></strong>. Only continue if you started this from Claude yourself.</p>
+  <form method="post" action="/oauth/authorize" class="stack">
+    <%- csrf %>
+    <% Object.entries(params).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+    <p class="form-section">It will be able to</p>
+    <ul class="scope-list"><li><%= scopes['bloods:read'] %></li></ul>
+    <label class="check"><input type="checkbox" name="medicines" value="1"><span>Also <%= scopes['medications:read'].replace('See', 'see') %> (optional)</span></label>
+    <p class="hint">Claude can't change anything in Meditrak. What it reads is sent to Anthropic and handled under your Claude account's privacy settings. Unlink it at any time from Blood tests or your Profile.</p>
+    <p class="hint">You'll be sent back to <strong><%= returnHost %></strong>.</p>
+    <div class="row-actions">
+      <button class="btn btn-primary" name="decision" value="allow">Allow</button>
+      <button class="btn" name="decision" value="deny">Cancel</button>
+    </div>
+  </form>
+</section>
+<%- include('partials/footer') %>

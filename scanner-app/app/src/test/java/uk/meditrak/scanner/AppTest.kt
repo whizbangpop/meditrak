@@ -75,6 +75,14 @@ class AppTest {
         return JSONObject(c.getInputStream().bufferedReader().readText())
     }
 
+    @Test fun saysWhoRefusedARequest() {
+        val key = explain(403, JSONObject("""{"error":"This key cannot scanner write."}"""), null, false)
+        assertTrue(key, key.contains("read only"))
+        val blocked = explain(403, JSONObject("""{"title":"Error 1010: Access denied","status":403}"""), "abc-LHR", false)
+        assertTrue(blocked, blocked.contains("key isn't the problem") && blocked.contains("1010") && blocked.contains("abc-LHR") && !blocked.contains("read only"))
+        assertTrue(explain(302, null, null, true).contains("did send"))
+    }
+
     @Test fun setsUpDataWedge() {
         val api = "com.symbol.datawedge.api."
         val sent = shadowOf(app).broadcastIntents.filter { it.action == api + "ACTION" }

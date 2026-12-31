@@ -51,7 +51,7 @@ fun App(model: AppModel) {
     LaunchedEffect(Unit) {
         snapshotFlow { model.messages.firstOrNull() }.collect { text ->
             if (text != null) {
-                snackbar.showSnackbar(text, withDismissAction = true, duration = if (text.length > 60) SnackbarDuration.Long else SnackbarDuration.Short)
+                snackbar.showSnackbar(text, withDismissAction = true, duration = when { text.length > 120 -> SnackbarDuration.Indefinite; text.length > 60 -> SnackbarDuration.Long; else -> SnackbarDuration.Short })
                 model.messages.removeAt(0)
             }
         }

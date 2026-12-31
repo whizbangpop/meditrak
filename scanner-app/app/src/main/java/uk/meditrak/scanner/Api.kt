@@ -96,6 +96,7 @@ class Api(private val conn: Connection) {
             http.readTimeout = 20_000
             http.instanceFollowRedirects = false
             http.setRequestProperty("Authorization", "Bearer ${conn.key}")
+            http.setRequestProperty("User-Agent", "MeditrakScanner")
             http.setRequestProperty("Accept", "application/json")
             if (conn.cfId.isNotEmpty()) {
                 http.setRequestProperty("CF-Access-Client-Id", conn.cfId)
@@ -112,16 +113,7 @@ class Api(private val conn: Connection) {
             val json = runCatching { JSONObject(text) }.getOrNull()
             if (status in 200..299 && json != null) return@withContext json
             throw ApiException(
-                when {
-                    status in 300..399 || (json == null && status == 403) ->
-                        "Something in front of Meditrak (such as Cloudflare Access) is blocking the app. See the scanner section of Meditrak's README."
-                    status == 401 -> "Meditrak did not accept the key. Create a new Scanner app key on your Profile page and connect again."
-                    status == 403 -> "That key is read only. Create one with Scanner app access on your Profile page."
-                    status == 404 && (json == null || json.optString("error") == "Not found") ->
-                        "This Meditrak server doesn't support the scanner app yet. Update it first."
-                    json != null -> json.optString("error", "Meditrak returned an error ($status).")
-                    else -> "Meditrak returned an unexpected reply ($status)."
-                },
+                explain(status, json, http.getHeaderField("CF-RAY"), conn.cfId.isNotEmpty()),
                 json?.text("code"),
                 offline = json == null && status >= 500,
             )
@@ -130,6 +122,25 @@ class Api(private val conn: Connection) {
         } finally {
             http.disconnect()
         }
+    }
+}
+
+/** What to tell the person about a failed request */
+internal fun explain(status: Int, json: JSONObject?, ray: String?, hasServiceToken: Boolean): String {
+    // Meditrak's own errors are always {"error": "..."}. Cloudflare can answer in JSON too, with other fields.
+    val error = json?.opt("error") as? String
+    return when {
+        status == 403 && error?.startsWith("This key cannot") == true ->
+            "That key is read only. Create one with Scanner app access on your Profile page."
+        status in 300..399 || status == 403 -> {
+            val why = listOf("title", "message", "detail").firstNotNullOfOrNull { (json?.opt(it) as? String)?.ifBlank { null } } ?: error
+            val details = listOfNotNull("code $status", why?.take(120), ray?.let { "Ray ID $it" }).joinToString(", ")
+            val token = if (hasServiceToken) "The app did send a Cloudflare service token." else "The app has no Cloudflare service token."
+            "The key isn't the problem: something in front of Meditrak, such as Cloudflare, blocked the app before Meditrak saw it. $token ($details)"
+        }
+        status == 401 && error != null -> "Meditrak did not accept the key. Create a new Scanner app key on your Profile page and connect again."
+        status == 404 && (error == null || error == "Not found") -> "This Meditrak server doesn't support the scanner app yet. Update it first."
+        else -> error ?: "Meditrak returned an unexpected reply ($status)."
     }
 }
 
